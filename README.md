@@ -13,36 +13,6 @@ Standards: FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), FIPS 205 (SLH-DSA), RFC 9881 / 
 
 Hand-maintained copies of the FIPS parameter tables drift. This package is a single canonical, typed source of truth: 18 parameter sets with dotted OIDs, component lists, key/signature/shared-secret lengths, and security categories (lambda), plus OID parsing and size validators that throw typed errors.
 
-## Architecture
-
-```text
-┌──────────────────────────────────────────────────────────────┐
-│                     Your application / CLI                   │
-│        (compliance report, TLS config, ASN.1 encoder)       │
-└───────────────────────────┬──────────────────────────────────┘
-                            │ import { algorithms, parse_oid, ... }
-                            ▼
-┌──────────────────────────────────────────────────────────────┐
-│              @pqblocks/pqc-compat-registry              │
-│  ┌─────────────────┐  ┌──────────────┐  ┌────────────────┐  │
-│  │  registry.ts    │  │ oid_parser   │  │  validators    │  │
-│  │  18 Algorithm-  │  │ parse_oid()  │  │  FIPS 203/204/ │  │
-│  │  Spec entries   │  │ validate_oid │  │  205 size      │  │
-│  │  + ALL_OIDS     │  │ get_oid_by_  │  │  checks        │  │
-│  │                 │  │  algorithm() │  │                │  │
-│  └─────────────────┘  └──────────────┘  └────────────────┘  │
-└──────────────────────────────────────────────────────────────┘
-                            │ plain data + functions (no crypto)
-                            ▼
-┌──────────────────────────────────────────────────────────────┐
-│   NIST FIPS 203/204/205 parameter tables, RFC 9881/9909/9935 │
-│   OID arcs (the registry mirrors these; it does not replace   │
-│   a crypto library)                                           │
-└──────────────────────────────────────────────────────────────┘
-```
-
-The package performs no cryptographic operations. It is identifier/metadata only — use a PQC crypto library (e.g. `@noble/post-quantum`) for key generation, encapsulation, signing, and verification.
-
 ## Installation
 
 ```bash
@@ -82,6 +52,66 @@ console.log(ALL_ALGORITHMS.length);                              // 18
 ```
 
 CLI: `npx pqc-registry <oid|algorithm>` prints the matching entry as JSON.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    subgraph Consumers["Callers & CLI"]
+        App["Application / Compliance Tooling"]
+        CLI["pqc-registry CLI (bin/registry-cli.js)"]
+    end
+
+    subgraph Entry["Public Surface (src/index.ts)"]
+        API["algorithms / ALL_ALGORITHMS / ALL_OIDS / Validators"]
+    end
+
+    subgraph Modules["Core Registry & Validators"]
+        Reg["registry.ts (18 FIPS 203/204/205 AlgorithmSpec entries)"]
+        OID["oid_parser.ts (parse_oid, validate_oid, get_oid_by_algorithm, is_slh_dsa_oid)"]
+        Param["parameter_validator.ts (FIPS_TABLES, validate_parameter_sizes)"]
+        SLH["slh_validator.ts (SLH_DSA_TABLES, validate_slh_dsa_sizes)"]
+    end
+
+    subgraph Outcomes["Outputs (No Crypto Operations)"]
+        Ok["AlgorithmSpec / OidParseResult / SizeValidationResult"]
+        Err["Typed Errors (E_INVALID_OID / E_NOT_REGISTERED)"]
+    end
+
+    App & CLI --> API
+    API --> OID & Param & SLH
+    OID & Param & SLH --> Reg
+    OID & Param & SLH --> Ok & Err
+```
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Caller as "Caller / pqc-registry CLI"
+    participant OID as "oid_parser.ts"
+    participant Param as "parameter_validator.ts"
+    participant SLH as "slh_validator.ts"
+    participant Reg as "registry.ts (algorithms)"
+
+    Caller->>OID: "parse_oid(oidStr)"
+    OID->>Reg: "Lookup OID_TO_ALGO[oidStr]"
+    alt "Registered OID"
+        Reg-->>OID: "AlgorithmSpec"
+        OID-->>Caller: "OidParseResult (algorithm, fips, security_lambda)"
+    else "Malformed or unknown OID"
+        OID-->>Caller: "Throw E_INVALID_OID or E_NOT_REGISTERED"
+    end
+
+    Caller->>Param: "validate_parameter_sizes(algorithm, sizes)"
+    Param->>Param: "get_expected_sizes(algorithm) from FIPS_TABLES"
+    Param-->>Caller: "{valid: true} or {valid: false, errors}"
+
+    Caller->>SLH: "validate_slh_dsa_sizes(algorithm, sizes)"
+    SLH->>SLH: "Check FIPS 205 Table 2 (private=4n, public=2n, sig)"
+    SLH-->>Caller: "{valid: true} or {valid: false, errors}"
+```
+
+The package performs no cryptographic operations. It is identifier/metadata only — use a PQC crypto library (e.g. `@noble/post-quantum`) for key generation, encapsulation, signing, and verification.
 
 ## API reference
 
