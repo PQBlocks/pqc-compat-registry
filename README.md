@@ -1,7 +1,7 @@
 # @pqblocks/pqc-compat-registry
 
 [![npm version](https://img.shields.io/npm/v/@pqblocks/pqc-compat-registry.svg)](https://www.npmjs.com/package/@pqblocks/pqc-compat-registry)
-[![Docs](https://img.shields.io/badge/docs-pqblocks.github.io-059669.svg)](https://pqblocks.github.io/packages/pqc-compat-registry/)
+[![Docs](https://img.shields.io/badge/docs-docs.pqblocks.org-059669.svg)](https://docs.pqblocks.org/packages/pqc-compat-registry/)
 
 A registry of NIST post-quantum algorithm identifiers — OIDs, key and signature sizes, and security strengths for the 18 FIPS 203/204/205 parameter sets — for developers building PQC compliance and interop tooling.
 
@@ -19,7 +19,7 @@ Hand-maintained copies of the FIPS parameter tables drift. This package is a sin
 npm install @pqblocks/pqc-compat-registry
 ```
 
-Package & documentation: [npm (`@pqblocks/pqc-compat-registry`)](https://www.npmjs.com/package/@pqblocks/pqc-compat-registry) · [PQBlocks Docs](https://pqblocks.github.io/packages/pqc-compat-registry/)
+Package & documentation: [npm (`@pqblocks/pqc-compat-registry`)](https://www.npmjs.com/package/@pqblocks/pqc-compat-registry) · [PQBlocks Docs](https://docs.pqblocks.org/packages/pqc-compat-registry/)
 
 Requires Node.js >= 20. No runtime dependencies; TypeScript types are bundled.
 
